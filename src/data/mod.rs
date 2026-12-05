@@ -16,7 +16,7 @@ use crate::result::{ProviderResult, ResultItem};
 /// A purchase to record. `owner` links a purchase that has no owner yet; an owner already
 /// linked is never replaced.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RecordPurchase {
+pub(crate) struct RecordPurchase {
     /// The provider.
     pub provider: String,
     /// The provider's purchase id.
@@ -57,7 +57,7 @@ impl RecordPurchase {
 
 /// A refund or chargeback to record.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RecordRefund {
+pub(crate) struct RecordRefund {
     /// The provider.
     pub provider: String,
     /// The provider's refund id.
@@ -103,7 +103,7 @@ impl RecordRefund {
 /// named after `product_id`, else its provider id. `cancel_at_period_end` is `None` when the
 /// provider doesn't say (Apple, Google), which leaves the stored flag and `cancels_at` alone.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RecordSubscription {
+pub(crate) struct RecordSubscription {
     /// The provider.
     pub provider: String,
     /// The provider's subscription id.
@@ -165,18 +165,16 @@ impl RecordSubscription {
 
 /// What recording a purchase did.
 #[derive(Debug, Clone)]
-pub struct RecordedPurchase {
+pub(crate) struct RecordedPurchase {
     /// The row.
     pub purchase: Purchase,
-    /// Whether this recording created it.
-    pub created: bool,
     /// Whether its status changed (or it was created).
     pub status_changed: bool,
 }
 
 /// What recording a subscription did.
 #[derive(Debug, Clone)]
-pub struct RecordedSubscription {
+pub(crate) struct RecordedSubscription {
     /// The row.
     pub subscription: Subscription,
     /// Whether this recording created it.
@@ -199,7 +197,7 @@ impl RecordedSubscription {
 
 /// What recording a refund did.
 #[derive(Debug, Clone)]
-pub struct RecordedRefund {
+pub(crate) struct RecordedRefund {
     /// The row.
     pub refund: PurchaseRefund,
     /// Whether this recording created it.

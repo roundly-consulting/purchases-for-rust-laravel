@@ -78,8 +78,9 @@ let subscription = stripe.subscriptions().create(&company, CreateSubscription::n
     SubscriptionPrice::metered("price_storage"),
 ]).name("team").trial_days(7), None).await?;
 
-let seats = subscription.item_for("price_seats").await?.expect("the seats item");
-stripe.subscriptions().update_quantity(&seats, 11, ProrationBehavior::default(), None).await?;
+if let Some(seats) = subscription.item_for("price_seats").await? {
+    stripe.subscriptions().update_quantity(&seats, 11, ProrationBehavior::default(), None).await?;
+}
 stripe.meters().report(&company, "storage_gb_days", 12.5, None, None).await?;
 ```
 

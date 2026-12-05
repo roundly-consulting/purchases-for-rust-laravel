@@ -69,16 +69,19 @@ async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
         )
         .await?;
 
-    let seats = subscription.item_for("price_seats").await?.expect("the seats item");
-    stripe
-        .subscriptions()
-        .update_quantity(&seats, 11, ProrationBehavior::default(), None)
-        .await?;
+    if let Some(seats) = subscription.item_for("price_seats").await? {
+        stripe
+            .subscriptions()
+            .update_quantity(&seats, 11, ProrationBehavior::default(), None)
+            .await?;
+    }
     stripe
         .meters()
         .report(&company, "storage_gb_days", 12.5, None, None)
         .await?;
 
+    // The README's `if let` ran: the seats item exists.
+    assert!(subscription.item_for("price_seats").await?.is_some());
     assert!(acme.subscribed_to("team").await?);
     assert!(acme.active_subscription(Some("team")).await?.is_some());
     Ok(())

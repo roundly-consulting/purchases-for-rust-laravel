@@ -25,3 +25,23 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
   `HasPurchases` and `for_owner()`.
 - The commands `purchases:install`, `purchases:providers`, `purchases:verify` and
   `purchases:replay`, and the webhook route.
+- `PURCHASES_APPLE_ACCEPT_SANDBOX_RECEIPTS` (default off): lets a production host retry a `21007`
+  verifyReceipt answer in the sandbox and accept it, for App Review and TestFlight.
+
+### Fixed
+
+- **Security:** `Apple::callback()` (verifyReceipt) accepted a valid receipt from any app, and a
+  production host accepted every sandbox receipt through the `21007` retry. A receipt must now name
+  the configured bundle id and environment, and the sandbox retry is opt-in (as in the PHP twin).
+  Breaking: `callback()` needs `PURCHASES_APPLE_BUNDLE_ID`.
+- Apple signed payloads are capped at 64 KiB (the PHP twin's `JwsManager::MAX_ENCODED_BYTES`) and
+  verified through crypto's `Jws::verify_with_max_bytes` instead of a local signature check.
+- A `PURCHASES_AUDIT_CLAIM_TIMEOUT`, `PURCHASES_SUBSCRIPTION_LOCK_WAIT` or
+  `PURCHASES_GOOGLE_PUSH_JWKS_CACHE_TTL` past jiff's span range, and a huge
+  `Subscription::expiring()` / `is_expiring()` window, panicked; they now clamp.
+
+### Removed
+
+- The recorders' inputs and outputs (`data::RecordPurchase`, `RecordSubscription`, `RecordRefund`,
+  `RecordedPurchase`, `RecordedSubscription`, `RecordedRefund`) are crate-private: the recorders
+  are internal, as in the PHP twin, so nothing could use them.

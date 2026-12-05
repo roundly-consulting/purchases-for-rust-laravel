@@ -63,7 +63,6 @@ async fn record(data: &RecordPurchase) -> Result<RecordedPurchase> {
         ) {
             return Ok(RecordedPurchase {
                 purchase,
-                created,
                 status_changed: false,
             });
         }
@@ -93,7 +92,6 @@ async fn record(data: &RecordPurchase) -> Result<RecordedPurchase> {
     purchase.refresh().await?;
     Ok(RecordedPurchase {
         purchase,
-        created,
         status_changed,
     })
 }
