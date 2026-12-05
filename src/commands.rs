@@ -204,8 +204,9 @@ pub async fn replay(
 ) -> laravel::Result<u8> {
     let mut query = PurchaseNotification::query().filter(PurchaseNotification::not_trashed());
     if let Some(id) = id {
-        // `whereKey()` with a key that is not a number matches nothing.
-        if let Ok(id) = id.trim().parse::<i64>() {
+        // `whereKey()` with a key that is not a number matches nothing; so does a non-canonical
+        // one (`05`, `+5`, ` 5`).
+        if let Some(id) = package_toolkit_for_rust_laravel::reference::parse_int_key(&id) {
             query = query.filter(PurchaseNotification::id.eq(id));
         } else {
             console.warn("No notifications matched the given filters.");

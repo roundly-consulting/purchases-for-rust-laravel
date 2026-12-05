@@ -95,6 +95,13 @@ async fn replay_reruns_stored_notifications(app: Application) -> laravel::Result
         .await
         .assert_successful()
         .assert_error_output_contains("Replayed 1 notification(s).");
+    // Canonical keys only: `05` and `+5` never name notification 5.
+    for spelling in [format!("0{}", first.id), format!("+{}", first.id)] {
+        app.command(&format!("purchases:replay {spelling}"))
+            .await
+            .assert_successful()
+            .assert_error_output_contains("No notifications matched the given filters.");
+    }
     app.command("purchases:replay abc")
         .await
         .assert_successful()
