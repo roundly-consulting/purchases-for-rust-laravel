@@ -30,7 +30,16 @@ invoice previews, the customer portal), all with no third-party SDKs.
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add purchases-for-rust-laravel money-for-rust-laravel --features postgres   # or mysql, sqlite
+cargo add purchases-for-rust-laravel
+cargo add money-for-rust-laravel   # Money and its provider
+cargo add package-toolkit-for-rust-laravel   # ModelRef for owners
+```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build.
+
+```bash
 laravel purchases:install --providers   # appends the providers' .env keys
 laravel migrate
 ```
