@@ -1,5 +1,6 @@
 //! The Apple provider: App Store Server Notifications V2 (Apple-signed JWS, pinned chain, your
-//! app only), verifyReceipt callbacks with the sandbox retry, and the App Store Server API.
+//! app only), verifyReceipt callbacks (your app only, the sandbox retry opt-in), and the App
+//! Store Server API.
 
 pub mod enums;
 mod identity;
@@ -84,15 +85,20 @@ impl Apple {
         Ok(payload)
     }
 
-    /// Verifies a receipt your app sent up (the raw body) with verifyReceipt, retrying in the
-    /// sandbox when production answers 21007. Nothing about the request is authenticated: call
-    /// it from your own route.
+    /// Verifies a receipt your app sent up (the raw body) with verifyReceipt. The receipt must
+    /// name the configured bundle id and environment. When production answers 21007 (a sandbox
+    /// receipt), it is retried in the sandbox and accepted only with
+    /// `PURCHASES_APPLE_ACCEPT_SANDBOX_RECEIPTS`. Nothing about the request is authenticated:
+    /// call it from your own route.
     ///
     /// # Errors
     ///
-    /// [`PurchasesError::Verification`] for a receipt Apple rejects or a malformed answer; a
+    /// [`PurchasesError::Verification`] for a receipt Apple rejects, one for another app or
+    /// environment, a malformed answer, or no configured bundle id (before Apple is asked); a
     /// store error when Apple can't be asked.
     pub async fn callback(&self, request: &ProviderRequest) -> Result<ReceiptResponse> {
+        // Bound before Apple is asked: without a bundle id no receipt can be accepted.
+        let identity = AppIdentity::from_config()?;
         let config = PurchasesConfig::current();
         let body = json!({
             "receipt-data": request.content_text(),
@@ -100,12 +106,18 @@ impl Apple {
             "exclude-old-transactions": false,
         });
         let mut sandbox = config.apple_sandbox;
+        let accept_sandbox = config.apple_accept_sandbox_receipts;
         let mut raw = verify_receipt(&receipt_host(&config, sandbox), &body).await?;
-        if !sandbox && raw.get("status").and_then(Value::as_i64) == Some(SANDBOX_RECEIPT) {
+        // Apple: production first, then the sandbox on 21007. A production host takes that
+        // second answer only when it opts in: a sandbox purchase costs nothing, so otherwise the
+        // 21007 stands and the receipt is refused.
+        if !sandbox && accept_sandbox && raw.get("status").and_then(Value::as_i64) == Some(SANDBOX_RECEIPT) {
             raw = verify_receipt(&receipt_host(&config, true), &body).await?;
             sandbox = true;
         }
-        receipt(raw, sandbox)
+        let response = receipt(raw, sandbox)?;
+        identity.assert_receipt(&response, accept_sandbox)?;
+        Ok(response)
     }
 
     /// Looks a transaction up through the App Store Server API, verified as Apple's and this

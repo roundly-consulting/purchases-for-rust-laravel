@@ -94,6 +94,13 @@ pub struct PurchasesConfig {
     #[env("PURCHASES_APPLE_SANDBOX", default = false)]
     pub apple_sandbox: bool,
 
+    /// Let a production host retry a `21007` verifyReceipt answer (a sandbox receipt from App
+    /// Review or `TestFlight`) in the sandbox and accept it
+    /// (`PURCHASES_APPLE_ACCEPT_SANDBOX_RECEIPTS`). Off, a sandbox receipt is refused: anyone can
+    /// make a sandbox purchase for free.
+    #[env("PURCHASES_APPLE_ACCEPT_SANDBOX_RECEIPTS", default = false)]
+    pub apple_accept_sandbox_receipts: bool,
+
     /// The production verifyReceipt host (`PURCHASES_APPLE_LIVE_URL`).
     #[env("PURCHASES_APPLE_LIVE_URL", default = "https://buy.itunes.apple.com")]
     pub apple_live_url: String,

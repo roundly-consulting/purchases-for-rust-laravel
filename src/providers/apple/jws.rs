@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use crypto_for_rust_laravel::codec::base64url;
 use crypto_for_rust_laravel::hash::HashAlgorithm;
+use crypto_for_rust_laravel::jose::Jws;
 use crypto_for_rust_laravel::signature::keys::PublicKey;
-use crypto_for_rust_laravel::signature::{Es, Verifier};
+use crypto_for_rust_laravel::signature::{Algorithm, Es};
 use crypto_for_rust_laravel::x509::{Certificate, Chain};
 use serde_json::{Map, Value};
 
@@ -24,6 +25,11 @@ const CHAIN_LENGTH: usize = 3;
 const LEAF_OID: &str = "1.2.840.113635.100.6.11.1";
 const INTERMEDIATE_OID: &str = "1.2.840.113635.100.6.2.1";
 const SUPPORTED_ALGORITHM: &str = "ES256";
+/// The longest signed payload decoded (the PHP `JwsManager::MAX_ENCODED_BYTES`). A real
+/// notification is about 25 KiB (three certificates in each header, the signed transaction and
+/// renewal info nested inside), past crypto's 8 KiB bearer-token default, so the bound is this
+/// provider's own.
+pub(crate) const MAX_ENCODED_BYTES: usize = 65_536;
 
 /// A parsed (not yet verified) compact JWS.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +55,11 @@ fn php_strval(value: &Value) -> String {
 
 /// Parses a compact JWS: three segments, a JSON-object header and payload, `alg` ES256.
 pub(crate) fn parse(payload: &str) -> Result<DecodedToken> {
+    if payload.len() > MAX_ENCODED_BYTES {
+        return Err(PurchasesError::verification(format!(
+            "Malformed JWS payload; it exceeds {MAX_ENCODED_BYTES} bytes."
+        )));
+    }
     let segments: Vec<&str> = payload.split('.').collect();
     let [header, claims, _] = segments.as_slice() else {
         return Err(PurchasesError::verification(
@@ -170,22 +181,12 @@ fn assert_within_validity(chain: &Chain) -> Result<()> {
     Ok(())
 }
 
-// Checked over the token's own segments rather than through `Jws::verify()`, whose 8 KiB cap
-// refuses every real notification: Apple puts three certificates in each header and nests two
-// signed tokens (the PHP twin's `verifySignature()`, fixed alike).
+// Through crypto's verifier, with this provider's cap instead of its 8 KiB bearer-token default:
+// it pins ES256, refuses `crit` and checks the signature over the token's own segments.
 fn verify_signature(token: &DecodedToken, certificate: &Certificate) -> bool {
-    if token.header.get("alg").and_then(Value::as_str) != Some("ES256") || token.header.contains_key("crit") {
-        return false;
-    }
-    let segments: Vec<&str> = token.compact.split('.').collect();
-    let [header, payload, signature] = segments.as_slice() else {
-        return false;
-    };
     let Ok(PublicKey::Ec(key)) = certificate.public_key() else {
         return false;
     };
-    let Ok(signature) = base64url::decode(signature) else {
-        return false;
-    };
-    Verifier::verify(&Es::new(key), format!("{header}.{payload}").as_bytes(), &signature)
+    Jws.verify_with_max_bytes(&token.compact, &Es::new(key), Algorithm::ES256, MAX_ENCODED_BYTES)
+        .is_ok()
 }

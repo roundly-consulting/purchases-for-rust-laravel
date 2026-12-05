@@ -251,7 +251,7 @@ async fn a_chain_outside_its_validity_is_refused(app: Application) -> laravel::R
     Ok(())
 }
 
-#[laravel::test(app = create_apple)]
+#[laravel::test(app = create_accepting_sandbox_receipts)]
 async fn verify_receipt_falls_back_to_the_sandbox(app: Application) -> laravel::Result<()> {
     let _ = &app;
     let http = client::fake()
@@ -490,5 +490,144 @@ async fn every_notification_type_maps(app: Application) -> laravel::Result<()> {
         .result(&notification("REVOKE", None, &transaction(&json!({}))))
         .await?;
     assert!(revoked.price.is_none());
+    Ok(())
+}
+
+fn create_accepting_sandbox_receipts() -> Application {
+    common::configure_with(&[
+        ("PURCHASES_APPLE_APP_APPLE_ID", "1"),
+        ("PURCHASES_APPLE_ACCEPT_SANDBOX_RECEIPTS", "true"),
+    ])
+    .create()
+}
+
+fn create_sandbox_apple() -> Application {
+    common::configure_with(&[("PURCHASES_APPLE_SANDBOX", "true")]).create()
+}
+
+fn create_without_bundle_id() -> Application {
+    common::configure_with(&[("PURCHASES_APPLE_BUNDLE_ID", "")]).create()
+}
+
+async fn receipt_error(answer: Value) -> PurchasesError {
+    let _http = client::fake().with("*/verifyReceipt", answer);
+    apple()
+        .callback(&ProviderRequest::new().body("x", "text/plain"))
+        .await
+        .expect_err("refused")
+}
+
+/// A status 0 proves only that Apple issued the receipt, never that it is this app's: Apple
+/// validates every app's receipts. Like notifications and transactions, a receipt is bound to
+/// the configured bundle id and environment (the PHP twin's `AppIdentity::assertReceipt()`).
+#[laravel::test(app = create_apple)]
+async fn a_receipt_for_another_app_is_refused(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    for receipt in [
+        json!({"receipt": {"adam_id": 1, "bundle_id": "com.other.app"}}),
+        json!({"receipt": {"adam_id": 1}}),
+        json!({}),
+    ] {
+        let mut answer = json!({"status": 0, "environment": "Production"});
+        if let (Some(answer), Some(receipt)) = (answer.as_object_mut(), receipt.as_object()) {
+            answer.extend(receipt.clone());
+        }
+        assert_eq!(
+            receipt_error(answer).await.to_string(),
+            "Apple receipt is for another app."
+        );
+    }
+    let error =
+        receipt_error(json!({"status": 0, "environment": "Sandbox", "receipt": {"bundle_id": "com.example.app"}}))
+            .await;
+    assert_eq!(error.to_string(), "Apple receipt is for another environment.");
+    Ok(())
+}
+
+#[laravel::test(app = create_apple)]
+async fn a_sandbox_receipt_is_refused_on_a_production_host_by_default(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let http = client::fake()
+        .with("buy.itunes.apple.com/*", json!({"status": 21007}))
+        .with(
+            "sandbox.itunes.apple.com/*",
+            json!({"status": 0, "environment": "Sandbox", "receipt": {"bundle_id": "com.example.app"}}),
+        );
+    let error = apple()
+        .callback(&ProviderRequest::new().body("x", "text/plain"))
+        .await
+        .expect_err("refused");
+    assert!(error.to_string().starts_with("[21007]"), "{error}");
+    http.assert_sent_count(1);
+    Ok(())
+}
+
+#[laravel::test(app = create_sandbox_apple)]
+async fn a_sandbox_host_refuses_a_production_receipt_answer(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let error =
+        receipt_error(json!({"status": 0, "environment": "Production", "receipt": {"bundle_id": "com.example.app"}}))
+            .await;
+    assert_eq!(error.to_string(), "Apple receipt is for another environment.");
+    let _http = client::fake().with(
+        "sandbox.itunes.apple.com/*",
+        json!({"status": 0, "environment": "Sandbox", "receipt": {"bundle_id": "com.example.app"}}),
+    );
+    let receipt = apple()
+        .callback(&ProviderRequest::new().body("x", "text/plain"))
+        .await?;
+    assert_eq!(
+        receipt.receipt.and_then(|receipt| receipt.bundle_id).as_deref(),
+        Some("com.example.app")
+    );
+    Ok(())
+}
+
+#[laravel::test(app = create_without_bundle_id)]
+async fn a_receipt_is_refused_without_a_bundle_id(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let http = client::fake().with(
+        "*/verifyReceipt",
+        json!({"status": 0, "environment": "Production", "receipt": {"bundle_id": "com.example.app"}}),
+    );
+    let error = apple()
+        .callback(&ProviderRequest::new().body("x", "text/plain"))
+        .await
+        .expect_err("refused");
+    assert!(
+        error.to_string().starts_with("Apple bundle id is not configured"),
+        "{error}"
+    );
+    http.assert_sent_count(0);
+    Ok(())
+}
+
+/// A real notification is about 25 KiB, past crypto's 8 KiB bearer-token cap, so the bound is
+/// the provider's own: a signed payload up to 64 KiB verifies, a larger one is refused before
+/// anything is decoded (the PHP twin's `JwsManager::MAX_ENCODED_BYTES`).
+#[laravel::test(app = create_apple)]
+async fn a_signed_payload_is_capped_at_64_kib(app: Application) -> laravel::Result<()> {
+    in_validity(&app);
+    let sized = |padding: usize| {
+        let mut claims = json!({
+            "notificationType": "DID_RENEW", "notificationUUID": "n-sized", "version": "2.0",
+            "data": {"appAppleId": 1, "bundleId": "com.example.app", "environment": "Production",
+                     "signedTransactionInfo": sign(&transaction(&json!({})), &chain(), "leaf-key.pem")},
+        });
+        claims["padding"] = json!("x".repeat(padding));
+        sign(&claims, &chain(), "leaf-key.pem")
+    };
+    let base = sized(0).len();
+    let fits = sized((65_536 - base) * 3 / 4);
+    assert!(fits.len() <= 65_536 && fits.len() > 65_536 - 8, "{}", fits.len());
+    let result = apple()
+        .result(&ProviderRequest::json(&json!({"signedPayload": fits})))
+        .await?;
+    assert_eq!(result.kind, ResultType::Subscription);
+    let error = apple()
+        .result(&ProviderRequest::json(&json!({"signedPayload": sized(65_536)})))
+        .await
+        .expect_err("refused");
+    assert_eq!(error.to_string(), "Malformed JWS payload; it exceeds 65536 bytes.");
     Ok(())
 }

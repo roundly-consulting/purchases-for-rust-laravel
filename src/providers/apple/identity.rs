@@ -1,10 +1,11 @@
 //! Whose App Store data is accepted (the PHP `AppIdentity`): only the configured app, in the
-//! configured environment, and in production only under the configured app Apple id.
+//! configured environment, and in production only under the configured app Apple id. Receipts
+//! are bound to the app and environment too.
 
 use serde_json::{Map, Value};
 
 use super::enums::Environment;
-use super::objects::{ServerNotification, TransactionInfo};
+use super::objects::{ReceiptResponse, ServerNotification, TransactionInfo};
 use crate::config::{PurchasesConfig, filled};
 use crate::error::{PurchasesError, Result};
 
@@ -82,6 +83,27 @@ impl AppIdentity {
         if transaction.environment != Some(self.environment) {
             return Err(PurchasesError::verification(
                 "Apple transaction is for another environment.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Refuses a verifyReceipt answer for another app or environment (the PHP
+    /// `assertReceipt()`): Apple validates every app's receipts, so a status 0 proves nothing
+    /// about whose app bought it. A Sandbox receipt passes a production host only when it opted
+    /// in to them.
+    pub(crate) fn assert_receipt(&self, response: &ReceiptResponse, accept_sandbox: bool) -> Result<()> {
+        let bundle_id = response
+            .receipt
+            .as_ref()
+            .and_then(|receipt| receipt.bundle_id.as_deref());
+        if bundle_id != Some(self.bundle_id.as_str()) {
+            return Err(PurchasesError::verification("Apple receipt is for another app."));
+        }
+        let environment = response.environment;
+        if environment != Some(self.environment) && !(accept_sandbox && environment == Some(Environment::Sandbox)) {
+            return Err(PurchasesError::verification(
+                "Apple receipt is for another environment.",
             ));
         }
         Ok(())
