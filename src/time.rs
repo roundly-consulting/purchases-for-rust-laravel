@@ -1,7 +1,7 @@
 //! Time helpers with the PHP twin's shapes: ISO 8601 in UTC (`toIso8601String`), epoch seconds
 //! and milliseconds, and Carbon's lenient parse.
 
-use laravel::time::{Timestamp, ToSpan, civil};
+use laravel::time::{Span, Timestamp, ToSpan, civil};
 
 /// The application's clock, as a timestamp.
 pub(crate) fn now() -> Timestamp {
@@ -35,9 +35,36 @@ pub(crate) fn days_between(from: Timestamp, to: Timestamp) -> i64 {
     (to.as_second() - from.as_second()) / 86_400
 }
 
-/// `at` plus `days` days.
+/// jiff's largest span in seconds and in hours (about 20,000 years); its `ToSpan` panics past them.
+const MAX_SPAN_SECONDS: i64 = 631_107_417_600;
+const MAX_SPAN_HOURS: i64 = 175_307_616;
+
+/// `seconds` as a span, clamped to jiff's range: a config value past it (PHP takes any int)
+/// reads as the longest span, never a panic.
+pub(crate) fn seconds(seconds: i64) -> Span {
+    seconds.clamp(-MAX_SPAN_SECONDS, MAX_SPAN_SECONDS).seconds()
+}
+
+/// `at` plus `days` days, for a query window. Past the range the latest timestamp (Carbon's
+/// far-future date); a window reaching before 1970 ends there, inside every database's range,
+/// since nothing in the app's past is older.
 pub(crate) fn plus_days(at: Timestamp, days: i64) -> Timestamp {
-    at.checked_add(days.saturating_mul(24).hours()).unwrap_or(at)
+    let hours = days.saturating_mul(24).clamp(-MAX_SPAN_HOURS, MAX_SPAN_HOURS);
+    at.checked_add(hours.hours())
+        .unwrap_or(if days < 0 {
+            Timestamp::UNIX_EPOCH
+        } else {
+            Timestamp::MAX
+        })
+        .max(Timestamp::UNIX_EPOCH)
+}
+
+/// `at` minus `seconds`, or `None` when that reaches before 1970: nothing stored is that old,
+/// and PostgreSQL refuses a timestamp before 4713 BC.
+pub(crate) fn minus_seconds(at: Timestamp, seconds: i64) -> Option<Timestamp> {
+    at.checked_sub(self::seconds(seconds))
+        .ok()
+        .filter(|earlier| *earlier >= Timestamp::UNIX_EPOCH)
 }
 
 /// Carbon's lenient `parse` of a provider or snapshot date: RFC 3339 with any offset, or a

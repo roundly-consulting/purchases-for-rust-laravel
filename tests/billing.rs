@@ -443,3 +443,24 @@ async fn the_default_method_and_last_failure_are_read(app: Application) -> larav
     assert!(stripe.invoices().last_payment_failure(&stranger).await?.is_none());
     Ok(())
 }
+
+fn create_with_a_huge_lock_wait() -> Application {
+    common::configure_with(&[
+        ("PURCHASES_STRIPE_SECRET", "sk_test_contract"),
+        ("PURCHASES_ONE_SUBSCRIPTION_PER_OWNER", "true"),
+        ("PURCHASES_SUBSCRIPTION_LOCK_WAIT", "999999999999999"),
+    ])
+    .create()
+}
+
+/// A lock wait past jiff's span range passes boot validation: it waits as long as jiff can
+/// express, never panics.
+#[laravel::test(app = create_with_a_huge_lock_wait)]
+async fn a_huge_lock_wait_never_panics(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let _http = client::fake().with("api.stripe.com/v1/subscriptions*", subscription(&json!({})));
+    let (_acme, owner) = company().await?;
+    let stripe = purchases().await?.stripe().await?;
+    stripe.subscriptions().create(&owner, plan(), None).await?;
+    Ok(())
+}

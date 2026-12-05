@@ -290,7 +290,7 @@ async fn keys(config: &PurchasesConfig, refresh: bool) -> Result<Map<String, Val
             fetched_at: now,
             keys: keys.clone(),
         },
-        ttl.seconds(),
+        time::seconds(ttl),
     )
     .await
     .map_err(PurchasesError::lift)?;

@@ -403,3 +403,32 @@ async fn push_authentication_must_be_configured(app: Application) -> laravel::Re
     assert!(!Google::new().is_configured());
     Ok(())
 }
+
+fn create_oidc_with_a_huge_key_ttl() -> Application {
+    api_app(&[
+        ("PURCHASES_GOOGLE_PUSH_AUTHENTICATE", "true"),
+        (
+            "PURCHASES_GOOGLE_PUSH_AUDIENCE",
+            "https://app.test/purchases/webhooks/google",
+        ),
+        (
+            "PURCHASES_GOOGLE_PUSH_SERVICE_ACCOUNT",
+            "Pusher@app.iam.gserviceaccount.com",
+        ),
+        ("PURCHASES_GOOGLE_PUSH_JWKS_CACHE_TTL", "999999999999999"),
+    ])
+}
+
+/// A key-set cache TTL past jiff's span range passes boot validation: the keys are cached as
+/// long as jiff can express, never a panic on the first push.
+#[laravel::test(app = create_oidc_with_a_huge_key_ttl)]
+async fn a_huge_key_set_ttl_never_panics(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let _http = client::fake().with("www.googleapis.com/oauth2/v3/certs", jwks("k1"));
+    let now = laravel::now().timestamp().as_second();
+    assert_eq!(
+        Google::new().result(&bearer(&oidc(&claims(now), "k1"))).await?.kind,
+        ResultType::Refund
+    );
+    Ok(())
+}

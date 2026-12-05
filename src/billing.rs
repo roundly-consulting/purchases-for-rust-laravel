@@ -158,7 +158,7 @@ where
     };
     let owner_ref = owner.clone();
     let outcome = lock
-        .block(config.subscription_lock_wait.get().seconds())
+        .block(crate::time::seconds(config.subscription_lock_wait.get()))
         .get(async move || {
             let ongoing = match Subscription::of(&owner_ref) {
                 Ok(query) => query.filter(Subscription::ongoing()).exists().await?,

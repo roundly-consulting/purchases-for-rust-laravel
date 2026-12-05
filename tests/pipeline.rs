@@ -398,3 +398,38 @@ async fn the_payload_factory_builds_events_the_providers_accept(app: Application
     );
     Ok(())
 }
+
+const SPAN_OVERFLOW: &str = "999999999999999";
+
+fn create_with_a_huge_claim_timeout() -> Application {
+    common::configure_with(&[
+        ("PURCHASES_AUDIT_DEDUPLICATE", "true"),
+        ("PURCHASES_AUDIT_CLAIM_TIMEOUT", SPAN_OVERFLOW),
+    ])
+    .create()
+}
+
+/// A claim timeout past jiff's span range passes boot validation (PHP takes any int): it reads
+/// as "never stale", never as a panic on the next redelivery.
+#[laravel::test(app = create_with_a_huge_claim_timeout)]
+async fn a_huge_claim_timeout_never_panics(app: Application) -> laravel::Result<()> {
+    let now = laravel::now().timestamp().as_second();
+    app.travel_to(second(now));
+    let event_id = format!("evt_payment_intent.succeeded_{now}");
+    PurchaseNotification::create()
+        .provider("stripe".to_owned())
+        .kind(Some("purchase".to_owned()))
+        .signature_verified(true)
+        .payload(json!({}))
+        .event_id(Some(event_id))
+        .claimed_at(Some(second(now - 86_400)))
+        .await?;
+    let request = stripe("payment_intent.succeeded", &intent("pi_1", "succeeded"), now);
+    let error = purchases()
+        .await?
+        .handle("stripe", &request)
+        .await
+        .expect_err("in progress");
+    assert!(matches!(error, PurchasesError::EventInProgress { .. }), "{error}");
+    Ok(())
+}

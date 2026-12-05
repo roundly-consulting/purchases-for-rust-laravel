@@ -134,3 +134,33 @@ async fn a_notification_row_reads_its_origin_and_event(app: Application) -> lara
     );
     Ok(())
 }
+
+/// A window past jiff's span range (an admin filter's input) reads as "any time from now",
+/// as Carbon's far-future date does, never as a panic.
+#[laravel::test(app = common::create)]
+async fn a_huge_expiry_window_never_panics(app: Application) -> laravel::Result<()> {
+    app.travel_to(at(0));
+    let subscription = Subscription::factory().create().ends_at(Some(at(400 * 86_400))).await?;
+    assert!(subscription.is_expiring(i64::MAX));
+    assert!(!subscription.is_expiring(i64::MIN));
+    assert_eq!(
+        Subscription::query()
+            .filter(Subscription::expiring(at(0), 10_000_000))
+            .count()
+            .await?,
+        1
+    );
+    // Both ends stay inside PostgreSQL's timestamp range.
+    for days in [i64::MAX, i64::MIN, -3_000_000] {
+        let expected = u64::from(days > 0);
+        assert_eq!(
+            Subscription::query()
+                .filter(Subscription::expiring(at(0), days))
+                .count()
+                .await?,
+            expected,
+            "{days}"
+        );
+    }
+    Ok(())
+}

@@ -1,7 +1,5 @@
 //! Claims a provider event for one delivery (the PHP `ClaimProviderEventAction`).
 
-use laravel::time::ToSpan;
-
 use super::create_or_first;
 use crate::config::PurchasesConfig;
 use crate::enums::NotificationOrigin;
@@ -58,11 +56,17 @@ impl ClaimProviderEvent {
             });
         }
         let timeout = PurchasesConfig::current().audit_claim_timeout.get();
-        let stale = now.checked_sub(timeout.seconds()).unwrap_or(now);
+        // A timeout reaching back before 1970 never goes stale.
+        let claimable = match crate::time::minus_seconds(now, timeout) {
+            Some(stale) => {
+                PurchaseNotification::claimed_at.is_null() | PurchaseNotification::claimed_at.le(Some(stale))
+            }
+            None => PurchaseNotification::claimed_at.is_null(),
+        };
         let taken = PurchaseNotification::query()
             .filter(PurchaseNotification::id.eq(notification.id))
             .filter(PurchaseNotification::processed_at.is_null())
-            .filter(PurchaseNotification::claimed_at.is_null() | PurchaseNotification::claimed_at.le(Some(stale)))
+            .filter(claimable)
             .update()
             .claimed_at(Some(now))
             .await?;
