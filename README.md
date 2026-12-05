@@ -32,12 +32,11 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 ```bash
 cargo add purchases-for-rust-laravel
 cargo add money-for-rust-laravel   # Money and its provider
-cargo add package-toolkit-for-rust-laravel   # ModelRef for owners
 ```
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
-`database-sqlite`) completes the build.
+`database-sqlite`) completes the build. `ModelRef`, for owners, is re-exported at the crate root.
 
 ```bash
 laravel purchases:install --providers   # appends the providers' .env keys
@@ -73,7 +72,7 @@ webhook that follows keeps it in sync:
 ```rust
 use purchases_for_rust_laravel::data::{CreateSubscription, CustomerData, SubscriptionPrice, TaxIdData};
 use purchases_for_rust_laravel::providers::stripe::ProrationBehavior;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use purchases_for_rust_laravel::ModelRef;
 
 let stripe = purchases().await?.stripe().await?;
 let company = ModelRef::of(&acme);

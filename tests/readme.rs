@@ -4,10 +4,9 @@ mod common;
 
 use laravel::http::client::{self, Request};
 use laravel::testing::prelude::*;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
 use purchases_for_rust_laravel::data::{CreateSubscription, CustomerData, SubscriptionPrice, TaxIdData};
 use purchases_for_rust_laravel::providers::stripe::ProrationBehavior;
-use purchases_for_rust_laravel::{HasPurchases, ProviderRequest, PurchasesError, purchases};
+use purchases_for_rust_laravel::{HasPurchases, ModelRef, ProviderRequest, PurchasesError, purchases};
 use serde_json::json;
 
 fn stripe_answer(request: &Request) -> serde_json::Value {

@@ -59,6 +59,11 @@ pub use manager::stripe::{
 };
 pub use models::*;
 pub use owner::OwnerPurchases;
+/// Re-exported for your own `Provider`, `BillingCustomers` and listeners, so hosts need no
+/// separate `async-trait` line.
+pub use package_toolkit_for_rust_laravel::async_trait;
+/// Re-exported: owners are passed as a [`ModelRef`].
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 pub use provider::PurchasesServiceProvider;
 pub use providers::{Provider, ProviderRequest, Providers};
 pub use result::{ConnectivityResult, ProviderResult, ResultItem};
