@@ -18,7 +18,7 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 /// Registers the package: the [`PurchasesApi`], the built-in providers `PURCHASES_PROVIDERS`
 /// lists plus your own, the webhook route (`PURCHASES_ROUTES_ENABLED`), the `purchases:*`
-/// commands, the queued jobs and the seven migrations. Register money's `MoneyServiceProvider`
+/// commands, the queued jobs and the eleven migrations (seven tables). Register money's `MoneyServiceProvider`
 /// too: the money columns follow its settings. The settings are checked at boot, so a typo
 /// stops the boot.
 #[derive(Debug, Clone, Default)]
