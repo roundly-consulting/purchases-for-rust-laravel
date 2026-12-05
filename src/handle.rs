@@ -9,7 +9,8 @@ use crate::error::Result;
 ///
 /// # Errors
 ///
-/// [`PurchasesServiceProvider`](crate::PurchasesServiceProvider) isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application, or [`PurchasesServiceProvider`](crate::PurchasesServiceProvider) isn't registered.
 pub async fn purchases() -> Result<Inject<dyn PurchasesApi>> {
-    Ok(laravel::resolve::<dyn PurchasesApi>().await?)
+    Ok(package_toolkit_for_rust_laravel::app::resolve::<dyn PurchasesApi>().await?)
 }
