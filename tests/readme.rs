@@ -1,62 +1,85 @@
-//! The README's usage example, run as written.
+//! The README's usage example, run as written (Stripe answered by the HTTP client fake).
 
-use std::sync::Arc;
+mod common;
 
+use laravel::http::client::{self, Request};
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+use purchases_for_rust_laravel::data::{CreateSubscription, CustomerData, SubscriptionPrice, TaxIdData};
+use purchases_for_rust_laravel::providers::stripe::ProrationBehavior;
+use purchases_for_rust_laravel::{HasPurchases, ProviderRequest, PurchasesError, purchases};
+use serde_json::json;
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
+fn stripe_answer(request: &Request) -> serde_json::Value {
+    let url = request.url().to_string();
+    if url.contains("/v1/customers") {
+        json!({"id": "cus_1", "object": "customer", "tax_ids": {"data": []}})
+    } else if url.contains("/v1/subscriptions") {
+        json!({
+            "id": "sub_1", "object": "subscription", "customer": "cus_1", "status": "trialing",
+            "trial_end": 4_102_444_800_i64, "metadata": {"purchases_name": "team"},
+            "items": {"data": [
+                {"id": "si_seats", "quantity": 11, "current_period_start": 1_761_955_200, "current_period_end": 4_102_444_800_i64,
+                 "price": {"id": "price_seats", "product": "prod_1", "unit_amount": 1200, "currency": "eur", "recurring": {"usage_type": "licensed"}}},
+                {"id": "si_storage", "current_period_start": 1_761_955_200, "current_period_end": 4_102_444_800_i64,
+                 "price": {"id": "price_storage", "product": "prod_2", "unit_amount": 5, "currency": "eur", "recurring": {"usage_type": "metered"}}},
+            ]},
+        })
+    } else {
+        json!({"object": "billing.meter_event", "event_name": "storage_gb_days", "identifier": "id-1", "payload": {}})
+    }
 }
 
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create_billing)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let _http = client::fake().with("api.stripe.com/*", |request: &Request| stripe_answer(request));
+    let acme = common::user("Acme").await?;
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    // From your own handler: an unsigned request is refused.
+    let request = ProviderRequest::json(&json!({}));
+    let refused = purchases().await?.handle("stripe", &request).await;
+    assert!(matches!(refused, Err(PurchasesError::Verification(_))));
+
+    let stripe = purchases().await?.stripe().await?;
+    let company = ModelRef::of(&acme);
+    stripe
+        .customers()
+        .sync(
+            &company,
+            CustomerData::new()
+                .name("Acme s.r.o.")
+                .email("billing@acme.test")
+                .tax_ids(vec![TaxIdData::new("eu_vat", "SK2020123456")]),
+            None,
+        )
+        .await?;
+
+    let subscription = stripe
+        .subscriptions()
+        .create(
+            &company,
+            CreateSubscription::new(vec![
+                SubscriptionPrice::licensed("price_seats", 10),
+                SubscriptionPrice::metered("price_storage"),
+            ])
+            .name("team")
+            .trial_days(7),
+            None,
+        )
+        .await?;
+
+    let seats = subscription.item_for("price_seats").await?.expect("the seats item");
+    stripe
+        .subscriptions()
+        .update_quantity(&seats, 11, ProrationBehavior::default(), None)
+        .await?;
+    stripe
+        .meters()
+        .report(&company, "storage_gb_days", 12.5, None, None)
+        .await?;
+
+    assert!(acme.subscribed_to("team").await?);
+    assert!(acme.active_subscription(Some("team")).await?.is_some());
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

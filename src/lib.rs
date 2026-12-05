@@ -1,39 +1,65 @@
-//! Package Template for Laravel Rust.
+//! In-app purchases and subscriptions for Laravel Rust, the twin of `purchases-for-laravel`.
 //!
-//! The public API comes in three layers that run the same code:
+//! One API for Apple App Store, Google Play and Stripe: every store's webhooks are verified
+//! natively, then recorded as [`Purchase`], [`Subscription`] and [`PurchaseRefund`] rows (with an
+//! audit log of replayable snapshots), lifecycle [`events`] fire, and Stripe bills outbound
+//! through [`PurchasesApi::stripe`].
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
-//! - [`actions`]: the use cases themselves.
+//! ```no_run
+//! use purchases_for_rust_laravel::{ProviderRequest, purchases};
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
-//!
-//! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
+//! async fn stripe_webhook(request: &laravel::http::Request) -> laravel::Result<()> {
+//!     let recorded = purchases().await?.handle("stripe", &ProviderRequest::from_http(request)).await?;
+//!     if let Some(purchase) = recorded.purchase() {
+//!         println!("recorded purchase {}", purchase.id);
+//!     }
+//!     Ok(())
+//! }
 //! ```
 
-use laravel::container::Inject;
-
 pub mod actions;
+mod billing;
+mod commands;
 mod config;
 mod contract;
+pub mod data;
+mod data_set;
+mod enums;
+mod error;
+pub mod event_order;
+pub mod events;
 mod fake;
+mod handle;
+mod http;
+pub mod jobs;
+mod listeners;
 mod manager;
+pub mod models;
+mod owner;
 mod provider;
+pub mod providers;
+mod result;
+pub mod testing;
+pub mod time;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
-
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+pub use billing::{BillingCustomers, DatabaseBillingCustomers, ItemRef, SubscriptionRef};
+pub use config::PurchasesConfig;
+pub use contract::PurchasesApi;
+pub use data::{Recorded, StartedSubscription};
+pub use enums::{NotificationOrigin, ResultType, Signal, Status};
+pub use error::{PurchasesError, Result, StripeError, StripeErrorKind};
+pub use fake::PurchasesFake;
+pub use handle::purchases;
+pub use http::webhook;
+pub use manager::PurchasesManager;
+pub use manager::stripe::{
+    BillingCall, MeterCustomer, StripeBilling, StripeCheckout, StripeCustomers, StripeInvoices, StripeMeters,
+    StripeSubscriptions,
+};
+pub use models::*;
+pub use owner::OwnerPurchases;
+pub use provider::PurchasesServiceProvider;
+pub use providers::{Provider, ProviderRequest, Providers};
+pub use result::{ConnectivityResult, ProviderResult, ResultItem};
+pub use traits::HasPurchases;
