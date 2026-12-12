@@ -7,7 +7,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("subscriptions", |table| {
             table.id();
+            // `PURCHASES_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the owner columns.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
             table.nullable_morphs("owner");
+            #[cfg(feature = "uuid-keys")]
+            table.nullable_uuid_morphs("owner");
+            #[cfg(feature = "ulid-keys")]
+            table.nullable_ulid_morphs("owner");
             table.string("provider").nullable();
             table.string("provider_id").nullable();
             table.string("transaction_id").nullable().index();

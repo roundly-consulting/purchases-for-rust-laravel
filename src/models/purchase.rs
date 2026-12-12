@@ -21,7 +21,7 @@ pub struct Purchase {
     /// The owner's morph type.
     pub owner_type: Option<String>,
     /// The owner's key.
-    pub owner_id: Option<i64>,
+    pub owner_id: Option<crate::keys::OwnerKey>,
     /// The provider (`apple`, `google`, `stripe`).
     pub provider: Option<String>,
     /// The provider's purchase id.
@@ -144,7 +144,7 @@ impl PurchaseFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Purchase> {
         create!(Purchase {
             owner_type: None::<String>,
-            owner_id: None::<i64>,
+            owner_id: None::<crate::keys::OwnerKey>,
             provider: Some("apple".to_owned()),
             provider_id: Some(fake.uuid().to_string()),
             transaction_id: None::<String>,

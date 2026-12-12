@@ -31,7 +31,8 @@ pub struct PurchasesConfig {
     #[env("PURCHASES_PROVIDERS", default = "apple,google,stripe")]
     pub providers: String,
 
-    /// The key type of the owner columns (`PURCHASES_KEY_TYPE`): only `bigint` is supported.
+    /// The key type of the owner columns (`PURCHASES_KEY_TYPE`): `bigint`, `uuid` or `ulid`, the one
+    /// the build stores ([`crate::owner_key_type`]; the `uuid-keys` / `ulid-keys` features).
     #[env("PURCHASES_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -294,15 +295,24 @@ impl PurchasesConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`, an unknown provider, a bad clock
+    /// The first problem: a key type other than the build's, an unknown provider, a bad clock
     /// skew, billing mode, missing-payment-method behaviour, currency or past-due mode, or
     /// deduplication without the audit log.
     pub fn validate(&self) -> Result<()> {
-        ensure_one_of(
-            "purchases.key_type",
-            &or(&self.key_type, "bigint").to_ascii_lowercase(),
-            &["bigint"],
-        )?;
+        // PHP's `KeyType::fromConfig`: case-insensitive and trimmed; blank is bigint.
+        let key_type = or(&self.key_type, "bigint").to_ascii_lowercase();
+        ensure_one_of("purchases.key_type", &key_type, &["bigint", "uuid", "ulid"])?;
+        let stored = crate::keys::owner_key_type();
+        if key_type != stored {
+            return Err(ConfigError::invalid(
+                "purchases.key_type",
+                &self.key_type,
+                format!(
+                    "this build stores `{stored}` keys (enable the `uuid-keys` or `ulid-keys` feature for another)"
+                ),
+            )
+            .into());
+        }
         for id in self.provider_ids() {
             if !BUILT_IN_PROVIDERS.contains(&id.as_str()) {
                 return Err(ConfigError::not_one_of("purchases.providers", &id, &BUILT_IN_PROVIDERS).into());
@@ -358,4 +368,42 @@ pub(crate) fn filled_secret(value: Option<&Secret>) -> Option<&str> {
 /// `value`, or `default` when it is blank (`''` or whitespace: a host's `KEY=`).
 fn or<'a>(value: &'a str, default: &'a str) -> &'a str {
     if value.trim().is_empty() { default } else { value.trim() }
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::config::Env;
+
+    use super::*;
+
+    fn with(envs: &[(&str, &str)]) -> PurchasesConfig {
+        PurchasesConfig::from_env(&Env::from_iter(
+            envs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())),
+        ))
+    }
+
+    #[test]
+    fn the_key_type_takes_the_php_spellings_of_the_builds_type() {
+        let stored = crate::keys::owner_key_type();
+        // PHP's `KeyType::fromConfig`: case-insensitive, trimmed, blank is bigint.
+        for spelling in [stored.to_owned(), stored.to_uppercase(), format!(" {stored} ")] {
+            assert!(
+                with(&[("PURCHASES_KEY_TYPE", &spelling)]).validate().is_ok(),
+                "{spelling}"
+            );
+        }
+        assert_eq!(
+            with(&[("PURCHASES_KEY_TYPE", "")]).validate().is_ok(),
+            stored == "bigint"
+        );
+        // Another real type names the feature that stores it; an unknown one is refused.
+        let other = if stored == "uuid" { "ulid" } else { "uuid" };
+        let error = with(&[("PURCHASES_KEY_TYPE", other)]).validate().err();
+        let error = error.map_or_else(String::new, |error| error.to_string());
+        assert!(
+            error.contains("purchases.key_type") && error.contains("feature"),
+            "{error}"
+        );
+        assert!(with(&[("PURCHASES_KEY_TYPE", "guid")]).validate().is_err());
+    }
 }

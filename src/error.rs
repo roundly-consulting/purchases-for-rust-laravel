@@ -71,9 +71,9 @@ pub enum PurchasesError {
     #[status(502)]
     Stripe(Box<StripeError>),
 
-    /// An owner whose key isn't an integer: the owner columns hold integer keys
-    /// (`PURCHASES_KEY_TYPE=bigint`).
-    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    /// An owner whose key isn't one the owner columns store (`PURCHASES_KEY_TYPE`, the build's
+    /// [`OwnerKey`](crate::OwnerKey)), or a non-canonical spelling of one.
+    #[error("Only {} model keys are supported, [{}#{}] given.", crate::keys::described(), .0.kind, .0.id)]
     #[status(422)]
     UnsupportedKey(ModelRef),
 

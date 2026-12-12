@@ -3,7 +3,7 @@
 use laravel::db::{Condition, col};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 /// An owner's provider customer (`billing_customers`): one per owner and provider, and one owner
 /// per customer. A link the host soft-deleted is not used; linking the owner again restores it.
@@ -14,7 +14,7 @@ pub struct BillingCustomer {
     /// The owner's morph type.
     pub owner_type: String,
     /// The owner's key.
-    pub owner_id: i64,
+    pub owner_id: crate::keys::OwnerKey,
     /// The provider (`stripe`).
     pub provider: String,
     /// The provider's customer id (a Stripe `cus_…`).
@@ -37,10 +37,7 @@ impl BillingCustomer {
     /// The owner, as a `{type, id}` reference.
     #[must_use]
     pub fn owner(&self) -> ModelRef {
-        ModelRef {
-            kind: self.owner_type.clone(),
-            id: RefKey::Int(self.owner_id),
-        }
+        crate::keys::owner_ref(&self.owner_type, self.owner_id)
     }
 }
 
@@ -52,19 +49,19 @@ impl BillingCustomerFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<BillingCustomer> {
         create!(BillingCustomer {
             owner_type: "owner",
-            owner_id: fake.number(1_i64..=i64::MAX),
+            owner_id: crate::keys::random(fake),
             provider: "stripe",
             provider_id: format!("cus_{}", fake.alphanumeric(14)),
         })
     }
 
-    /// Owned by `owner` (an integer key; any other key keeps the random owner).
+    /// Owned by `owner` (a key the build stores; any other key keeps the random owner).
     #[must_use]
     pub fn owned_by(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        match owner.id {
-            RefKey::Int(id) => self.state(move |row, _| row.owner_type(kind.clone()).owner_id(id)),
-            RefKey::String(_) => self,
+        match crate::keys::parse_owner_key(&owner.id) {
+            Some(id) => self.state(move |row, _| row.owner_type(kind.clone()).owner_id(id)),
+            None => self,
         }
     }
 }

@@ -16,7 +16,7 @@ pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 #[model(table = "users", morph = "User")]
 pub struct User {
-    pub id: i64,
+    pub id: purchases_for_rust_laravel::OwnerKey,
     #[default]
     pub name: String,
     pub created_at: Option<Timestamp>,
@@ -62,6 +62,11 @@ pub fn configure_with(envs: &[(&str, &str)]) -> ApplicationBuilder {
         ("PURCHASES_GOOGLE_PACKAGE_NAME".to_owned(), "com.example.app".to_owned()),
         ("PURCHASES_GOOGLE_PUSH_AUTHENTICATE".to_owned(), "false".to_owned()),
         ("PURCHASES_APPLE_BUNDLE_ID".to_owned(), "com.example.app".to_owned()),
+        // The owner key type this build stores (`uuid-keys` / `ulid-keys`).
+        (
+            "PURCHASES_KEY_TYPE".to_owned(),
+            purchases_for_rust_laravel::owner_key_type().to_owned(),
+        ),
     ]);
     all.extend(envs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
     testing_for_rust_laravel::app::configure(DIR, PurchasesServiceProvider::new())

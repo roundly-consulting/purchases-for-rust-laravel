@@ -27,6 +27,9 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
   `purchases:replay`, and the webhook route.
 - `PURCHASES_APPLE_ACCEPT_SANDBOX_RECEIPTS` (default off): lets a production host retry a `21007`
   verifyReceipt answer in the sandbox and accept it, for App Review and TestFlight.
+- UUID and ULID owners, as in PHP: the `uuid-keys` / `ulid-keys` feature types the owner columns
+  (`PURCHASES_KEY_TYPE`); `OwnerKey`, `owner_key_type()` and `parse_owner_key()` name the build's
+  type, and the setting takes PHP's spellings.
 
 ### Fixed
 

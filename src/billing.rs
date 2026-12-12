@@ -145,10 +145,9 @@ where
     if !config.one_subscription_per_owner {
         return start().await;
     }
-    let key = match &owner.id {
-        RefKey::Int(id) => id.to_string(),
-        RefKey::String(id) => id.clone(),
-    };
+    // One lock per owner whatever the spelling: the stored key, a ULID in PHP's lower case.
+    let key = crate::keys::parse_owner_key(&owner.id)
+        .map_or_else(|| owner.id.to_string(), |id| id.to_string().to_ascii_lowercase());
     let name = format!("purchases:subscription:{}:{key}", owner.kind);
     let lock = match filled(config.subscription_lock_store.as_deref()) {
         Some(store) => cache::store(store)

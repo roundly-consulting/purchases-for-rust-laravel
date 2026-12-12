@@ -32,6 +32,7 @@ mod fake;
 mod handle;
 mod http;
 pub mod jobs;
+mod keys;
 mod listeners;
 mod manager;
 pub mod models;
@@ -52,6 +53,7 @@ pub use error::{PurchasesError, Result, StripeError, StripeErrorKind};
 pub use fake::PurchasesFake;
 pub use handle::purchases;
 pub use http::webhook;
+pub use keys::{OwnerKey, owner_key_type, parse_owner_key};
 pub use manager::PurchasesManager;
 pub use manager::stripe::{
     BillingCall, MeterCustomer, StripeBilling, StripeCheckout, StripeCustomers, StripeInvoices, StripeMeters,

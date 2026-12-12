@@ -47,6 +47,8 @@ fn money(value: Option<Money>) -> Value {
     value.map_or(Value::Null, |money| money.to_json())
 }
 
+// The PHP golden is the integer-keyed contract (PHP skips it on other key types).
+#[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 #[laravel::test(app = common::create)]
 async fn the_schema_matches_the_php_twin(app: Application) -> laravel::Result<()> {
     let _ = &app;

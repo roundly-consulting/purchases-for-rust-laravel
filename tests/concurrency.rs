@@ -34,6 +34,10 @@ fn create_shared(name: &str, envs: &[(&str, &str)]) -> Application {
         ("DB_CONNECTION".to_owned(), connection),
         ("DATABASE_URL".to_owned(), url),
         ("PURCHASES_STRIPE_WEBHOOK_SECRET".to_owned(), "whsec_test".to_owned()),
+        (
+            "PURCHASES_KEY_TYPE".to_owned(),
+            purchases_for_rust_laravel::owner_key_type().to_owned(),
+        ),
     ];
     all.extend(envs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
     testing_for_rust_laravel::app::configure(common::DIR, PurchasesServiceProvider::new())

@@ -18,25 +18,16 @@ pub use subscription_item::{SubscriptionItem, SubscriptionItemFactory};
 
 use laravel::numeric::Decimal;
 use money_for_rust_laravel::{Money, MoneyColumns};
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-use crate::error::{PurchasesError, Result};
+use crate::error::Result;
 
-/// An owner's integer key: the owner columns hold `bigint` keys.
-pub(crate) fn owner_key(owner: &ModelRef) -> Result<i64> {
-    match &owner.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(_) => Err(PurchasesError::UnsupportedKey(owner.clone())),
-    }
-}
+pub(crate) use crate::keys::owner_key;
 
 /// The owner of a row's `owner_type` / `owner_id` columns.
-pub(crate) fn owner_ref(kind: Option<&String>, id: Option<i64>) -> Option<ModelRef> {
+pub(crate) fn owner_ref(kind: Option<&String>, id: Option<crate::keys::OwnerKey>) -> Option<ModelRef> {
     match (kind, id) {
-        (Some(kind), Some(id)) => Some(ModelRef {
-            kind: kind.clone(),
-            id: RefKey::Int(id),
-        }),
+        (Some(kind), Some(id)) => Some(crate::keys::owner_ref(kind, id)),
         _ => None,
     }
 }

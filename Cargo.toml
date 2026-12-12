@@ -32,6 +32,11 @@ mysql = [
     "package-toolkit-for-rust-laravel/mysql",
     "money-for-rust-laravel/mysql",
 ]
+## Owners (of purchases, subscriptions and billing customers) keyed by UUID
+## (`PURCHASES_KEY_TYPE=uuid`) instead of an integer.
+uuid-keys = []
+## Owners keyed by ULID (`PURCHASES_KEY_TYPE=ulid`) instead of an integer.
+ulid-keys = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

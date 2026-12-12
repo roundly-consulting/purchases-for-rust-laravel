@@ -37,6 +37,11 @@ cargo add money-for-rust-laravel   # Money and its provider
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
 `database-sqlite`) completes the build. `ModelRef`, for owners, is re-exported at the crate root.
+Owners keyed by UUID or ULID (`PURCHASES_KEY_TYPE`) take a key feature in `Cargo.toml`:
+
+```toml
+purchases-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+```
 
 ```bash
 laravel purchases:install --providers   # appends the providers' .env keys
