@@ -65,21 +65,58 @@ pub async fn install(
         if chosen.is_empty() {
             return Ok(0);
         }
-        let existing = tokio::fs::read_to_string(".env").await.unwrap_or_default();
-        match env_append(&existing, &chosen) {
-            None => console.info("Every provider environment key is already in .env."),
-            Some(contents) => {
-                tokio::fs::write(".env", contents).await?;
-                console.info("Appended provider environment keys to .env.");
-            }
+        let path = laravel::config().app.base_path.join(".env");
+        if append_env_file(&path, &chosen).await? {
+            console.info("Appended provider environment keys to .env.");
+        } else {
+            console.info("Every provider environment key is already in .env.");
         }
     }
     Ok(0)
 }
 
+/// Appends the chosen providers' missing keys to the env file at `path`; `false` when every key
+/// was already there. A missing file reads as empty; any other read error is returned, never
+/// treated as an empty file (that would overwrite it).
+pub(crate) async fn append_env_file(path: &std::path::Path, providers: &[String]) -> std::io::Result<bool> {
+    let existing = match tokio::fs::read(path).await {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error),
+    };
+    match env_append_bytes(&existing, providers) {
+        None => Ok(false),
+        Some(contents) => {
+            tokio::fs::write(path, contents).await?;
+            Ok(true)
+        }
+    }
+}
+
+/// The chosen providers' missing keys appended to the raw bytes of an env file, or `None` when
+/// every key is defined. As PHP's `file_get_contents`: the keys are found on a lossy copy, and
+/// the file's own bytes (any encoding) are kept, trimmed at the end like `rtrim`.
+fn env_append_bytes(existing: &[u8], providers: &[String]) -> Option<Vec<u8>> {
+    let suffix = appended_lines(&String::from_utf8_lossy(existing), providers)?;
+    let kept = existing
+        .iter()
+        .rposition(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'\0' | 0x0B))
+        .map_or(0, |last| last + 1);
+    let mut bytes = existing[..kept].to_vec();
+    bytes.extend_from_slice(suffix.as_bytes());
+    Some(bytes)
+}
+
 /// The new `.env` with the chosen providers' missing keys appended, or `None` when every key is
 /// already defined.
+#[cfg(test)]
 pub(crate) fn env_append(existing: &str, providers: &[String]) -> Option<String> {
+    appended_lines(existing, providers).map(|suffix| format!("{}{suffix}", existing.trim_end()))
+}
+
+/// What [`env_append`] adds after the trimmed file: a blank line, then each chosen provider's
+/// missing keys; `None` when every key is defined.
+fn appended_lines(existing: &str, providers: &[String]) -> Option<String> {
     let defined = defined_keys(existing);
     let mut lines: Vec<String> = vec![String::new()];
     for provider in providers {
@@ -95,7 +132,7 @@ pub(crate) fn env_append(existing: &str, providers: &[String]) -> Option<String>
     if lines.len() == 1 {
         return None;
     }
-    Some(format!("{}\n{}\n", existing.trim_end(), lines.join("\n")))
+    Some(format!("\n{}\n", lines.join("\n")))
 }
 
 fn missing_lines(template: &[&str], defined: &[String]) -> Vec<String> {
@@ -276,6 +313,58 @@ mod tests {
         }
         // Stripe's keys were both there, so its heading is not appended alone either.
         assert!(!contents.contains("# Stripe API and webhook credentials"));
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("purchases-install-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(".env")
+    }
+
+    #[tokio::test]
+    async fn f2_a_non_utf8_env_file_keeps_its_bytes() {
+        let path = scratch("bytes");
+        let original = b"APP_NAME=Caf\xE9\nSECRET=x\n".to_vec();
+        std::fs::write(&path, &original).unwrap();
+
+        assert!(append_env_file(&path, &chosen(&["stripe"])).await.unwrap());
+
+        let written = std::fs::read(&path).unwrap();
+        assert!(written.starts_with(b"APP_NAME=Caf\xE9\nSECRET=x\n"), "{written:?}");
+        let text = String::from_utf8_lossy(&written);
+        assert!(text.contains("PURCHASES_STRIPE_SECRET="));
+        assert!(text.ends_with('\n'));
+        // A key it already defines (on the lossy copy) is not appended again.
+        std::fs::write(
+            &path,
+            b"SECRET=\xFF\nPURCHASES_STRIPE_SECRET=a\nPURCHASES_STRIPE_WEBHOOK_SECRET=b\n",
+        )
+        .unwrap();
+        assert!(!append_env_file(&path, &chosen(&["stripe"])).await.unwrap());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn f2_a_missing_env_file_is_created_and_a_read_error_is_returned() {
+        let path = scratch("missing");
+        let _ = std::fs::remove_file(&path);
+        assert!(append_env_file(&path, &chosen(&["stripe"])).await.unwrap());
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("PURCHASES_STRIPE_SECRET=")
+        );
+        // An unreadable (write-only) file: a read error, never an overwrite.
+        std::fs::write(&path, b"SECRET=x\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o200)).unwrap();
+            assert!(append_env_file(&path, &chosen(&["stripe"])).await.is_err());
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), b"SECRET=x\n");
+        }
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]

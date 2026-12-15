@@ -47,6 +47,9 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
   the bound API directly.
 - `Subscription::is_active()` / `on_trial()` / `days_until_renewal()` / `is_expiring()` and the
   `testing::FakeResult` builders panicked outside an application; they read the system clock there.
+- `purchases:install --providers` overwrote `.env` with only the appended keys when it could not
+  read the file as UTF-8 (or at all); it now keeps the file's bytes, returns any read error but a
+  missing file, and finds `.env` in the application's base path instead of the working directory.
 
 ### Removed
 
