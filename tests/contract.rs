@@ -43,6 +43,15 @@ fn outcome<T, E: std::fmt::Display>(result: Result<T, E>, ok: impl FnOnce(T) -> 
     }
 }
 
+/// An error outcome cut to its first sentence: money's messages then name the Rust API where the
+/// PHP twin's name `Currencies::register()` (money `a544a63`); the error itself must still match.
+fn first_sentence(outcome: Value) -> Value {
+    match outcome["error"].as_str() {
+        Some(message) => json!({ "error": message.split_inclusive(". ").next().unwrap_or(message).trim_end() }),
+        None => outcome,
+    }
+}
+
 fn money(value: Option<Money>) -> Value {
     value.map_or(Value::Null, |money| money.to_json())
 }
@@ -134,7 +143,11 @@ fn the_money_conversions_match_the_php_twin() {
         };
         let currency = case["currency"].as_str().unwrap_or_default();
         let actual = outcome(stripe::to_money(&amount, currency), |money| money.to_json());
-        assert_eq!(text(&actual), text(&case["money"]), "stripe {amount} {currency}");
+        assert_eq!(
+            text(&first_sentence(actual)),
+            text(&first_sentence(case["money"].clone())),
+            "stripe {amount} {currency}"
+        );
     }
 
     for case in fixture["apple"].as_array().cloned().unwrap_or_default() {
