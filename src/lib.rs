@@ -33,7 +33,6 @@ mod handle;
 mod http;
 pub mod jobs;
 mod keys;
-mod listeners;
 mod manager;
 pub mod models;
 mod owner;

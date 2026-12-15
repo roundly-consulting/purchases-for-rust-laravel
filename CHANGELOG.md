@@ -42,6 +42,9 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
 - A `PURCHASES_AUDIT_CLAIM_TIMEOUT`, `PURCHASES_SUBSCRIPTION_LOCK_WAIT` or
   `PURCHASES_GOOGLE_PUSH_JWKS_CACHE_TTL` past jiff's span range, and a huge
   `Subscription::expiring()` / `is_expiring()` window, panicked; they now clamp.
+- `PurchasesFake` missed a `SubscriptionStarted` while `event::fake()` was active (it saw starts
+  only through a listener, which a faked dispatcher skips); the recorder now hands each start to
+  the bound API directly.
 
 ### Removed
 

@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::stripe::SetStripeDefaultPaymentMethod;
 use super::{RecordPurchaseRow, RecordRefundRow, RecordSubscriptionRow};
 use crate::billing;
+use crate::contract::PurchasesApi;
 use crate::data::{RecordPurchase, RecordRefund, RecordSubscription, Recorded};
 use crate::enums::{ResultType, Signal, Status};
 use crate::error::Result;
@@ -164,7 +165,14 @@ async fn subscription(result: &ProviderResult, owner: Option<ModelRef>, signals:
         Status::Completed => {
             if recorded.created || first {
                 let (subscription, result) = pair();
-                SubscriptionStarted { subscription, result }.dispatch().await?;
+                let started = SubscriptionStarted { subscription, result };
+                // Straight to the bound API, not through a listener: a faked event dispatcher
+                // skips listeners, and the fake must still see the start (PHP reads
+                // `Event::fake()`'s dispatched list).
+                if let Ok(api) = laravel::resolve::<dyn PurchasesApi>().await {
+                    api.observe_started(&started);
+                }
+                started.dispatch().await?;
             } else if changed || recorded.ends_at_changed {
                 let (subscription, result) = pair();
                 SubscriptionRenewed { subscription, result }.dispatch().await?;
