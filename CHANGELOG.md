@@ -45,6 +45,8 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
 - `PurchasesFake` missed a `SubscriptionStarted` while `event::fake()` was active (it saw starts
   only through a listener, which a faked dispatcher skips); the recorder now hands each start to
   the bound API directly.
+- `Subscription::is_active()` / `on_trial()` / `days_until_renewal()` / `is_expiring()` and the
+  `testing::FakeResult` builders panicked outside an application; they read the system clock there.
 
 ### Removed
 

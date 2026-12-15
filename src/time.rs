@@ -3,9 +3,14 @@
 
 use laravel::time::{Span, Timestamp, ToSpan, civil};
 
-/// The application's clock, as a timestamp.
+/// The application's clock, as a timestamp; the system clock outside an application, so the
+/// model helpers and test builders that read it never panic there.
 pub(crate) fn now() -> Timestamp {
-    laravel::now().timestamp()
+    if package_toolkit_for_rust_laravel::app::is_running() {
+        laravel::now().timestamp()
+    } else {
+        Timestamp::now()
+    }
 }
 
 /// `at` as `2026-11-15T09:46:40+00:00` (Carbon's `toIso8601String()` in UTC).
