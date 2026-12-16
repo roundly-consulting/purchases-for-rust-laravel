@@ -43,9 +43,9 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
-money-for-rust-laravel = { version = "0.1", path = "../money-for-rust-laravel" }
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
+money-for-rust-laravel = { version = "0.1" }
+crypto-for-rust-laravel = { version = "0.1" }
 percent-encoding = "2.3"
 regex = "1.13"
 serde = { version = "1", features = ["derive"] }
@@ -55,11 +55,11 @@ thiserror = "2"
 tokio = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel", features = ["testing"] }
+crypto-for-rust-laravel = { version = "0.1", features = ["testing"] }
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
 # Mints the Apple-shaped test chain at run time, so no private key is committed.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.rust]
