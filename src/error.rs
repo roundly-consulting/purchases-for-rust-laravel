@@ -5,7 +5,7 @@ use std::fmt;
 
 use money_for_rust_laravel::MoneyError;
 use package_toolkit_for_rust_laravel::config::ConfigError;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use package_toolkit_for_rust_laravel::reference::{ModelRef, class_basename};
 
 /// Everything the purchases API can fail with. Each variant is one of the PHP twin's exceptions
 /// (named in its doc), with the same message.
@@ -129,7 +129,7 @@ impl PurchasesError {
     pub(crate) fn no_customer(owner: &ModelRef) -> Self {
         Self::billing(format!(
             "The {} has no Stripe customer yet. Sync one first with Purchases::stripe()->customers()->sync().",
-            basename(&owner.kind)
+            class_basename(&owner.kind)
         ))
     }
 
@@ -137,7 +137,7 @@ impl PurchasesError {
     pub(crate) fn unsaved_owner(owner: &ModelRef) -> Self {
         Self::billing(format!(
             "The {} is not saved, so no Stripe customer can be linked to it.",
-            basename(&owner.kind)
+            class_basename(&owner.kind)
         ))
     }
 
@@ -152,7 +152,7 @@ impl PurchasesError {
     pub(crate) fn already_subscribed(owner: &ModelRef) -> Self {
         Self::billing(format!(
             "The {} already has a subscription that is not over, and [purchases.subscriptions.one_per_owner] allows one.",
-            basename(&owner.kind)
+            class_basename(&owner.kind)
         ))
     }
 
@@ -160,7 +160,7 @@ impl PurchasesError {
     pub(crate) fn subscription_locked(owner: &ModelRef) -> Self {
         Self::billing(format!(
             "Another subscription is being started for the {}; try again.",
-            basename(&owner.kind)
+            class_basename(&owner.kind)
         ))
     }
 
@@ -168,11 +168,6 @@ impl PurchasesError {
     pub(crate) fn not_stripe(what: &str) -> Self {
         Self::billing(format!("The {what} is not a Stripe {what}."))
     }
-}
-
-/// The short name of a morph type (`App\Models\Company` → `Company`), as PHP's `class_basename`.
-pub(crate) fn basename(kind: &str) -> &str {
-    kind.rsplit(['\\', '/']).next().unwrap_or(kind)
 }
 
 impl From<laravel::Error> for PurchasesError {
@@ -409,8 +404,8 @@ mod tests {
             PurchasesError::not_stripe("subscription").to_string(),
             "The subscription is not a Stripe subscription."
         );
-        assert_eq!(basename("Company"), "Company");
-        assert_eq!(basename("app/models/Team"), "Team");
+        assert_eq!(class_basename("Company"), "Company");
+        assert_eq!(class_basename("app/models/Team"), "Team");
     }
 
     #[test]
