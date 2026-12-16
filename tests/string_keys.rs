@@ -118,3 +118,33 @@ fn a_key_type_other_than_the_build_stores_stops_the_boot() {
         }
     }
 }
+
+// Q28: ULID owners are bound and stored lower case, as PHP's `HasUlids` writes them, so the rows
+// PHP wrote are found and the rows Rust writes read the same in PHP.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = common::create)]
+async fn ulid_owners_are_stored_and_found_lower_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = common::user("Ada").await?;
+    let lower = ada.id.to_string().to_ascii_lowercase();
+    let users: Vec<String> = laravel::db::table("users").select(["id"]).pluck("id").await?;
+    assert_eq!(users, vec![lower.clone()]);
+
+    let owner = common::owner(&ada);
+    Purchase::factory().owned_by(&owner).create().await?;
+    DatabaseBillingCustomers.remember(&owner, "stripe", "cus_ada").await?;
+    for table in ["purchases", "billing_customers"] {
+        let stored: Vec<String> = laravel::db::table(table).select(["owner_id"]).pluck("owner_id").await?;
+        assert_eq!(stored, vec![lower.clone()], "{table}");
+    }
+
+    // A subscription PHP wrote, under the lower-case key, belongs to the owner however it is spelled.
+    Subscription::factory().owned_by(&owner).create().await?;
+    laravel::db::table("subscriptions")
+        .update(laravel::db::values! { owner_id: lower.clone() })
+        .await?;
+    let upper = ModelRef::new("User", lower.to_ascii_uppercase());
+    assert_eq!(Subscription::of(&upper)?.count().await?, 1);
+    assert_eq!(ada.subscriptions()?.count().await?, 1);
+    Ok(())
+}

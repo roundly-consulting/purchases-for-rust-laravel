@@ -37,6 +37,11 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys`, `OwnerKey` is the toolkit's `LowerUlid`: owner ULIDs are bound, stored and
+  printed lower case, as PHP's `HasUlids` writes them, so the rows PHP wrote are found. An owner key
+  still reads in either case. Hosts with owner rows an earlier build stored upper case lower them
+  once (`update purchases set owner_id = lower(owner_id)`, likewise `subscriptions` and
+  `billing_customers`).
 
 ### Fixed
 

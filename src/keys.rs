@@ -17,9 +17,12 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// `ulid-keys` / `uuid-keys` feature (`PURCHASES_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type OwnerKey = i64;
-/// An owner's key (the `ulid-keys` feature).
+/// An owner's key (the `ulid-keys` feature): the toolkit's [`LowerUlid`], bound, stored and printed
+/// lower case as PHP's `HasUlids` writes it.
+///
+/// [`LowerUlid`]: package_toolkit_for_rust_laravel::ulid::LowerUlid
 #[cfg(feature = "ulid-keys")]
-pub type OwnerKey = laravel::str::Ulid;
+pub type OwnerKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// An owner's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type OwnerKey = laravel::str::Uuid;
@@ -50,8 +53,8 @@ pub(crate) const fn described() -> &'static str {
 
 /// `key` as an owner key, only in a canonical spelling, so one row never answers to many keys: an
 /// integer as `5` or `"5"` (never `"05"`, `"+5"`, `" 5"`); a UUID in its lowercase hyphenated form;
-/// a ULID in its 26 characters, all upper case (as `Ulid` prints it) or all lower case (as PHP's
-/// `HasUlids` stores it).
+/// a ULID in its 26 characters, all lower case (as PHP's `HasUlids` and this build store it) or all
+/// upper case (as `Str::ulid()` prints it).
 #[must_use]
 pub fn parse_owner_key(key: &RefKey) -> Option<OwnerKey> {
     #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
@@ -100,7 +103,7 @@ pub(crate) fn random(fake: &mut laravel::model::Faker) -> OwnerKey {
     #[cfg(feature = "ulid-keys")]
     {
         let _ = fake;
-        laravel::str::ulid()
+        OwnerKey::generate()
     }
     #[cfg(feature = "uuid-keys")]
     {
@@ -138,10 +141,10 @@ mod tests {
     #[cfg(feature = "ulid-keys")]
     #[test]
     fn ulid_keys_are_canonical() {
-        let spelled = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
+        let spelled = "01hzy3m5q8v2n4k6r9t0w1x2y3";
         let parsed = parse_owner_key(&RefKey::String(spelled.into()));
         assert_eq!(parsed.map(|id| id.to_string()).as_deref(), Some(spelled));
-        assert_eq!(parse_owner_key(&RefKey::String(spelled.to_lowercase())), parsed);
+        assert_eq!(parse_owner_key(&RefKey::String(spelled.to_uppercase())), parsed);
         assert_eq!(
             parse_owner_key(&RefKey::String("01HZY3M5Q8V2N4K6R9T0W1x2y3".into())),
             None
