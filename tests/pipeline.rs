@@ -334,6 +334,37 @@ async fn an_unverified_provider_row_is_never_replayed(app: Application) -> larav
 }
 
 #[laravel::test(app = common::create)]
+async fn sync_links_an_apple_or_google_row_to_the_owner_handed_in(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = common::user("Ada").await?;
+    let lin = common::user("Lin").await?;
+    let api = purchases().await?;
+    let apple = FakeResult::purchase("apple", Some("txn_owned"), Status::Completed);
+    let recorded = api
+        .sync_with_owner(apple, common::owner(&ada))
+        .await?
+        .expect("recorded");
+    let purchase = recorded.purchase().expect("a purchase");
+    assert_eq!(purchase.owner(), Some(common::owner(&ada)));
+    let google = FakeResult::subscription("google", Some("GPA.owned"), Status::Completed, Some("pro"));
+    api.sync_with_owner(google, common::owner(&ada)).await?;
+    assert_eq!(api.for_owner(common::owner(&ada)).purchases()?.count().await?, 1);
+    assert_eq!(api.for_owner(common::owner(&ada)).subscriptions()?.count().await?, 1);
+
+    // An owner already linked is never replaced.
+    let later = FakeResult::subscription("google", Some("GPA.owned"), Status::InGrace, Some("pro"));
+    api.sync_with_owner(later, common::owner(&lin)).await?;
+    assert_eq!(api.for_owner(common::owner(&lin)).subscriptions()?.count().await?, 0);
+    assert_eq!(api.for_owner(common::owner(&ada)).subscriptions()?.count().await?, 1);
+
+    // Without an owner the row stays unlinked.
+    let ownerless = FakeResult::purchase("apple", Some("txn_ownerless"), Status::Completed);
+    let recorded = api.sync(ownerless).await?.expect("recorded");
+    assert_eq!(recorded.purchase().expect("a purchase").owner(), None);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn the_owner_handle_reads_one_owner(app: Application) -> laravel::Result<()> {
     use purchases_for_rust_laravel::HasPurchases;
 

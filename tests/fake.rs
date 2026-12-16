@@ -97,6 +97,20 @@ async fn sync_and_replay_are_recorded(app: Application) -> laravel::Result<()> {
     fake.assert_synced(Some("apple"));
     fake.assert_synced(None);
     assert_eq!(fake.synced_results().len(), 1);
+    let ada = common::user("Ada").await?;
+    let owned = api
+        .sync_with_owner(
+            FakeResult::purchase("google", Some("GPA.1"), Status::Completed),
+            common::owner(&ada),
+        )
+        .await?
+        .expect("recorded");
+    fake.assert_synced(Some("google"));
+    assert_eq!(fake.synced_results().len(), 2);
+    assert_eq!(
+        owned.purchase().and_then(purchases_for_rust_laravel::Purchase::owner),
+        Some(common::owner(&ada))
+    );
 
     let row = PurchaseNotification::query().first().await?.expect("the audit row");
     api.replay(row.id).await?;

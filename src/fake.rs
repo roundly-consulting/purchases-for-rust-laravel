@@ -381,6 +381,11 @@ impl PurchasesApi for PurchasesFake {
         SyncProviderResult.execute(result).await
     }
 
+    async fn sync_with_owner(&self, result: ProviderResult, owner: ModelRef) -> Result<Option<Recorded>> {
+        self.state().synced.push(result.clone());
+        SyncProviderResult.execute_with_owner(result, Some(owner)).await
+    }
+
     async fn replay(&self, notification_id: i64) -> Result<Option<Recorded>> {
         let notification = PurchaseNotification::query()
             .filter(PurchaseNotification::id.eq(notification_id))

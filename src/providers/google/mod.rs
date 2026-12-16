@@ -197,7 +197,7 @@ impl Google {
     }
 
     /// Verifies a purchase token (see [`callback`](Self::callback)) and maps it into a result;
-    /// record it with `purchases().sync()`.
+    /// record it with `purchases().sync_with_owner(result, user)`, which links it to that owner.
     ///
     /// # Errors
     ///

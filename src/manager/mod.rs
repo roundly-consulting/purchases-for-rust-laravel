@@ -5,6 +5,7 @@ pub(crate) mod stripe;
 use std::sync::Arc;
 
 use package_toolkit_for_rust_laravel::async_trait;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use self::stripe::StripeBilling;
 use crate::actions::{HandleProviderResult, ReplayProviderNotification, SyncProviderResult};
@@ -61,6 +62,10 @@ impl PurchasesApi for PurchasesManager {
 
     async fn sync(&self, result: ProviderResult) -> Result<Option<Recorded>> {
         SyncProviderResult.execute(result).await
+    }
+
+    async fn sync_with_owner(&self, result: ProviderResult, owner: ModelRef) -> Result<Option<Recorded>> {
+        SyncProviderResult.execute_with_owner(result, Some(owner)).await
     }
 
     async fn replay(&self, notification_id: i64) -> Result<Option<Recorded>> {

@@ -56,6 +56,16 @@ pub trait PurchasesApi: Send + Sync {
     /// As [`SyncProviderResult`](crate::actions::SyncProviderResult::execute).
     async fn sync(&self, result: ProviderResult) -> Result<Option<Recorded>>;
 
+    /// As [`sync`](Self::sync), linking a purchase or subscription that has no owner yet to
+    /// `owner` (PHP: `Purchases::sync($result, $owner)`). Apple and Google results never name an
+    /// owner, so this is how a receipt verified for a signed-in user gets one. An owner already
+    /// linked is never replaced.
+    ///
+    /// # Errors
+    ///
+    /// As [`SyncProviderResult`](crate::actions::SyncProviderResult::execute_with_owner).
+    async fn sync_with_owner(&self, result: ProviderResult, owner: ModelRef) -> Result<Option<Recorded>>;
+
     /// Re-runs an audited notification through the recording pipeline.
     ///
     /// # Errors

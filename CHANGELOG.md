@@ -30,6 +30,9 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
 - UUID and ULID owners, as in PHP: the `uuid-keys` / `ulid-keys` feature types the owner columns
   (`PURCHASES_KEY_TYPE`); `OwnerKey`, `owner_key_type()` and `parse_owner_key()` name the build's
   type, and the setting takes PHP's spellings.
+- `PurchasesApi::sync_with_owner(result, owner)` (`SyncProviderResult::execute_with_owner`): links a
+  synced purchase or subscription that has no owner yet, so an Apple or Google receipt verified for a
+  signed-in user is owned without setting `owner_type`/`owner_id` by hand (PHP: `Purchases::sync($result, $owner)`).
 
 ### Fixed
 
