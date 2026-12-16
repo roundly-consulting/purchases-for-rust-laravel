@@ -34,6 +34,10 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
   synced purchase or subscription that has no owner yet, so an Apple or Google receipt verified for a
   signed-in user is owned without setting `owner_type`/`owner_id` by hand (PHP: `Purchases::sync($result, $owner)`).
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+
 ### Fixed
 
 - **Security:** `Apple::callback()` (verifyReceipt) accepted a valid receipt from any app, and a

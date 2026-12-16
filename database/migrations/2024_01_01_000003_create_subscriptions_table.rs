@@ -1,9 +1,9 @@
 //! Subscriptions, one row per provider subscription (`unique(provider, provider_id)`).
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 use money_for_rust_laravel::{CurrencyColumn, MoneyBlueprint};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("subscriptions", |table| {
             table.id();

@@ -1,9 +1,9 @@
 //! The provider's event id, unique per provider so two racing deliveries store it once, and when
 //! a delivery last took the event on.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("purchase_notifications", |table| {
             table.string("event_id").nullable();

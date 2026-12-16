@@ -27,7 +27,7 @@ invoice previews, the customer portal), all with no third-party SDKs.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.3.
 
 ```bash
 cargo add purchases-for-rust-laravel
