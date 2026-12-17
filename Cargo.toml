@@ -1,6 +1,6 @@
 [package]
 name = "purchases-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "In-app purchases and subscriptions for Laravel Rust: verified Apple, Google and Stripe notifications, an audited recording pipeline with replay and event dedup, and Stripe billing."
@@ -42,10 +42,10 @@ ulid-keys = []
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-money-for-rust-laravel = { version = "0.1" }
-crypto-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+money-for-rust-laravel = { version = "0.2" }
+crypto-for-rust-laravel = { version = "0.2" }
 percent-encoding = "2.3"
 regex = "1.13"
 serde = { version = "1", features = ["derive"] }
@@ -55,11 +55,11 @@ thiserror = "2"
 tokio = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
-crypto-for-rust-laravel = { version = "0.1", features = ["testing"] }
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
+crypto-for-rust-laravel = { version = "0.2", features = ["testing"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
 # Mints the Apple-shaped test chain at run time, so no private key is committed.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
-testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.rust]

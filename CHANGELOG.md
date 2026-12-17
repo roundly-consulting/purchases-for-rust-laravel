@@ -4,6 +4,16 @@ All notable changes to `purchases-for-rust-laravel` are documented in this file.
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`), `package-toolkit-for-rust-laravel` 0.2,
+  `money-for-rust-laravel` 0.2 and `crypto-for-rust-laravel` 0.2 (now on `aws-lc-rs`).
+- **Breaking:** with `ulid-keys`, `OwnerKey` is `laravel::str::Ulid` (the toolkit's `LowerUlid` is
+  gone). Owner ULIDs still bind, store and serialize lower case, and a mixed-case owner key is still
+  refused (`UnsupportedKey`).
+
 ## 0.1.0 - 2026-12-16
 
 ### Added
