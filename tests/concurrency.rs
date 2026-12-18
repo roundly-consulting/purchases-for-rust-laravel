@@ -16,9 +16,9 @@ use purchases_for_rust_laravel::{
 use serde_json::json;
 
 /// A real database the tasks share (no per-test transaction): a file on SQLite, a database of
-/// its own on PostgreSQL.
+/// its own on PostgreSQL and MySQL.
 fn create_shared(name: &str, envs: &[(&str, &str)]) -> Application {
-    let url = if common::on_postgres() {
+    let url = if common::on_server() {
         let url = std::env::var("DATABASE_URL").unwrap_or_default();
         match url.rfind('/') {
             Some(slash) => format!("{}/purchases_{name}", &url[..slash]),

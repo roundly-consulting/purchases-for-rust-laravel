@@ -49,9 +49,9 @@ pub fn database() -> Vec<(String, String)> {
     ]
 }
 
-/// Whether the tests run on PostgreSQL.
-pub fn on_postgres() -> bool {
-    std::env::var("DB_CONNECTION").is_ok_and(|driver| driver == "pgsql")
+/// Whether the tests run on a database server (PostgreSQL or MySQL) rather than SQLite.
+pub fn on_server() -> bool {
+    std::env::var("DB_CONNECTION").is_ok_and(|driver| driver != "sqlite")
 }
 
 /// The test application with extra environment.
